@@ -31,6 +31,26 @@ if errorlevel 1 (
 git checkout -f -B main origin/main
 git branch --set-upstream-to=origin/main main >nul 2>&1
 
+REM Si l'auto-demarrage est deja active (tache planifiee ou entree de
+REM registre), on le reecrit avec la commande actuelle : sinon, un
+REM changement du mecanisme de lancement ne s'applique qu'apres avoir
+REM repense a relancer demarrage_auto.bat a la main. Fait ICI, jamais
+REM depuis demarrer.bat : reecrire une tache planifiee pendant qu'une de
+REM ses instances tourne (le cas depuis la tache elle-meme) peut bloquer
+REM le Planificateur de taches. mettre_a_jour.bat, lui, ne tourne jamais
+REM depuis la tache. Si rien n'est configure (jamais active, ou
+REM desactive expres), on ne touche a rien.
+if exist "demarrer_cache.vbs" (
+    schtasks /query /tn "SQ Mixer" >nul 2>&1
+    if not errorlevel 1 (
+        schtasks /create /tn "SQ Mixer" /tr "wscript.exe \"%~dp0demarrer_cache.vbs\"" /sc onlogon /rl limited /f >nul 2>&1
+    )
+    reg query "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v "SQ Mixer" >nul 2>&1
+    if not errorlevel 1 (
+        reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v "SQ Mixer" /t REG_SZ /d "wscript.exe \"%~dp0demarrer_cache.vbs\"" /f >nul 2>&1
+    )
+)
+
 echo.
 echo Mise a jour terminee. Relancez demarrer.bat.
 

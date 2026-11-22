@@ -226,17 +226,29 @@ exception Python qu'il ne voit jamais sous forme de code de sortie
 non nul propre).
 
 **Une tache/entree de demarrage deja posee ne se met pas a jour toute
-seule.** Constate en usage reel : apres le passage de `start /min` a
-`demarrer_cache.vbs` (fenetre vraiment cachee, pas juste reduite), la
-console continuait de s'afficher au demarrage automatique — la tache
-planifiee deja enregistree sur la machine pointait encore sur l'ancienne
-commande, et modifier le code ne la reecrit pas ; il faut relancer
-`demarrage_auto.bat` a la main pour ca, ce qui a ete oublie. `demarrer.bat`
-reecrit desormais la tache/l'entree de registre (si l'une des deux existe
-deja) avec la commande actuelle a CHAQUE lancement, pour que ce decalage
-ne puisse plus se reproduire pour un futur changement du mecanisme de
-lancement. Important : ca ne reecrit que ce qui existe deja — jamais
-d'activation depuis zero, pour respecter un `/off` explicite.
+seule — mais ne jamais la reecrire depuis elle-meme.** Constate en usage
+reel : apres le passage de `start /min` a `demarrer_cache.vbs` (fenetre
+vraiment cachee), la console continuait de s'afficher au demarrage
+automatique — la tache planifiee deja enregistree pointait encore sur
+l'ancienne commande ; modifier le code ne la reecrit pas, il faut
+relancer `demarrage_auto.bat` a la main, ce qui a ete oublie.
+
+Premier correctif (revenu dessus) : faire reecrire la tache par
+`demarrer.bat` lui-meme a chaque lancement. Ca a cause une regression
+pire que le probleme d'origine (localhost injoignable, demarrage qui
+semblait plante) : `demarrer.bat` est invoque PAR cette tache planifiee
+quand elle se declenche automatiquement, donc ce correctif la faisait
+se reecrire elle-meme pendant qu'une de ses propres instances tournait
+(`uvicorn.run()` ne rend jamais la main) — cas limite connu pour bloquer
+ou ralentir le Planificateur de taches.
+
+La resynchronisation vit desormais dans `mettre_a_jour.bat`, qui ne
+tourne jamais depuis la tache elle-meme (invoque seulement a la main) :
+meme comportement souhaite (reecrire la tache/l'entree de registre si
+l'une des deux existe deja, jamais d'activation depuis zero), sans le
+risque de self-modification. Retenir pour la prochaine idee du genre :
+une tache planifiee ne doit jamais modifier sa propre definition depuis
+l'interieur d'une instance qu'elle a elle-meme declenchee.
 
 ## Réglages côté console (hors code, mais bloquants)
 
