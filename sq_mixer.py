@@ -20,6 +20,7 @@ import argparse
 import asyncio
 import json
 import math
+import msvcrt
 import os
 import socket
 import sys
@@ -706,6 +707,40 @@ def build_app(engine, config_path):
 # Demarrage
 # ---------------------------------------------------------------------------
 
+LOCK_PATH = DATA_DIR / "sq_mixer.lock"
+_lock_handle = None  # garde une reference globale : le verrou tient tant
+                      # que le processus vit, et Windows le libere tout
+                      # seul si le processus meurt brutalement (pas de
+                      # fichier-fantome a nettoyer a la main).
+
+
+def _acquire_single_instance_lock():
+    """Verrou exclusif pris AVANT toute autre chose (meme avant de
+    verifier le port). Constate en usage reel : deux instances pouvaient
+    demarrer a quelques minutes d'ecart (tache planifiee ET entree de
+    registre actives en meme temps, ou simplement un double declenchement)
+    et se battre pour le meme peripherique ASIO, mono-client — chacune
+    arrachant l'autre de l'appareil tour a tour, d'ou des series
+    d'echecs "peripherique introuvable" qui duraient bien au-dela des 2
+    minutes de reessai normales. Le controle de port seul ne suffisait
+    pas : il y a un long trou entre "le port est libre" (teste tot) et
+    "le port est reellement pris" (uvicorn.run(), tout a la fin, apres
+    toute la detection audio) - largement le temps pour une seconde
+    instance de demarrer et de rentrer en collision sur l'ASIO plutot
+    que sur le port. Un verrou pris en tout premier, et garde pendant
+    toute la duree de vie du processus, ferme ce trou."""
+    global _lock_handle
+    try:
+        _lock_handle = open(LOCK_PATH, "a+")
+        msvcrt.locking(_lock_handle.fileno(), msvcrt.LK_NBLCK, 1)
+        return True
+    except OSError:
+        if _lock_handle is not None:
+            _lock_handle.close()
+            _lock_handle = None
+        return False
+
+
 def _port_in_use(host, port):
     """Teste si le port est deja occupe (probablement une instance de
     SQ Mixer deja lancee, la tache planifiee se declenchant a chaque
@@ -804,11 +839,17 @@ def main():
         list_devices()
         return 0
 
-    # La tache planifiee (demarrage_auto.bat) relance l'appli a chaque
-    # ouverture de session. Si une instance precedente tourne encore
-    # (fenetre jamais fermee, session jamais vraiment close), la nouvelle
-    # ne doit pas se battre pour le meme port ni pour l'ASIO (mono-client) :
-    # elle doit juste s'effacer. Verifie avant meme de toucher l'audio.
+    # Verrou en tout premier, avant meme le controle de port : deux
+    # instances demarrees a quelques minutes d'ecart (tache planifiee et
+    # entree de registre actives en meme temps, ou double declenchement)
+    # se battaient sinon pour le meme peripherique ASIO, mono-client.
+    if not _acquire_single_instance_lock():
+        log("SQ Mixer tourne deja (verrou pris). Fermeture de cette instance "
+            "pour ne pas entrer en collision sur l'ASIO.")
+        return 0
+
+    # Au cas ou un AUTRE programme (pas une seconde instance de SQ Mixer)
+    # occupe deja le port de controle.
     if _port_in_use(args.host, args.port):
         log(f"SQ Mixer tourne deja sur le port {args.port} (ou un autre programme "
             "l'occupe). Fermeture de cette instance pour ne pas entrer en collision.")

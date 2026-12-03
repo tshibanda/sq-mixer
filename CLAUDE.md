@@ -250,6 +250,30 @@ risque de self-modification. Retenir pour la prochaine idee du genre :
 une tache planifiee ne doit jamais modifier sa propre definition depuis
 l'interieur d'une instance qu'elle a elle-meme declenchee.
 
+**Deux instances qui se battent pour l'ASIO ressemblent a un
+peripherique introuvable, pas a une collision.** Constate en usage
+reel, grace a `journal.log` sur plusieurs semaines : des series de
+"peripherique introuvable" qui duraient 30+ minutes (bien plus que les
+2 minutes de reessai normales), et au moins une fois le message de
+collision de port attendu, deux demarrages a ~2 minutes d'ecart. Cause
+racine probable : tache planifiee ET entree de registre actives EN
+MEME TEMPS (la synchronisation dans `mettre_a_jour.bat` reecrivait
+chacune des deux si elle existait deja, sans jamais forcer l'exclusion
+mutuelle) — deux instances demarraient a chaque ouverture de session,
+et se disputaient le meme flux ASIO (mono-client), chacune arrachant
+l'autre de l'appareil tour a tour. `_port_in_use()` seul ne protegeait
+pas contre ca : il y a un long trou entre "le port est libre" (teste
+tot, avant l'audio) et "le port est reellement pris" (`uvicorn.run()`,
+tout a la fin) — largement le temps pour une seconde instance de
+demarrer et de rentrer en collision sur l'ASIO plutot que sur le port.
+Deux corrections complementaires : `_acquire_single_instance_lock()`
+(verrou `msvcrt.locking`, pris en tout premier dans `main()`, tenu
+pendant toute la vie du processus, libere automatiquement par Windows
+meme en cas de plantage brutal — pas de fichier-fantome a nettoyer) ;
+et `mettre_a_jour.bat` qui ne garde desormais plus qu'UNE methode
+d'auto-demarrage a la fois (si la tache planifiee existe, l'entree de
+registre est supprimee, jamais les deux en parallele).
+
 ## Réglages côté console (hors code, mais bloquants)
 
 Ces réglages SQ conditionnent la présence de signal sur l'USB :

@@ -40,14 +40,22 @@ REM ses instances tourne (le cas depuis la tache elle-meme) peut bloquer
 REM le Planificateur de taches. mettre_a_jour.bat, lui, ne tourne jamais
 REM depuis la tache. Si rien n'est configure (jamais active, ou
 REM desactive expres), on ne touche a rien.
+REM
+REM IMPORTANT : une seule methode a la fois. Les deux en meme temps (vu en
+REM usage reel) font demarrer DEUX instances a chaque ouverture de
+REM session, qui se battent pour le meme peripherique ASIO, mono-client -
+REM cause confirmee de series d'echecs "peripherique introuvable" qui
+REM duraient bien plus longtemps que les 2 minutes de reessai normales.
 if exist "demarrer_cache.vbs" (
     schtasks /query /tn "SQ Mixer" >nul 2>&1
     if not errorlevel 1 (
         schtasks /create /tn "SQ Mixer" /tr "wscript.exe \"%~dp0demarrer_cache.vbs\"" /sc onlogon /rl limited /f >nul 2>&1
-    )
-    reg query "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v "SQ Mixer" >nul 2>&1
-    if not errorlevel 1 (
-        reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v "SQ Mixer" /t REG_SZ /d "wscript.exe \"%~dp0demarrer_cache.vbs\"" /f >nul 2>&1
+        reg delete "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v "SQ Mixer" /f >nul 2>&1
+    ) else (
+        reg query "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v "SQ Mixer" >nul 2>&1
+        if not errorlevel 1 (
+            reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v "SQ Mixer" /t REG_SZ /d "wscript.exe \"%~dp0demarrer_cache.vbs\"" /f >nul 2>&1
+        )
     )
 )
 

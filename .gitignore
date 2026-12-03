@@ -11,6 +11,7 @@ dist/
 # Etat local de la regie : propre a chaque machine
 config.json
 journal.log
+sq_mixer.lock
 presets/*.json
 !presets/.gitkeep
 
