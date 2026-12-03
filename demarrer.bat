@@ -49,14 +49,14 @@ if not exist ".venv\Scripts\python.exe" (
 set "PY=.venv\Scripts\python.exe"
 
 REM --- Dependances ------------------------------------------------------
-"%PY%" -c "import numpy, sounddevice, fastapi, uvicorn, websockets" >nul 2>&1
+"%PY%" -c "import numpy, sounddevice, fastapi, uvicorn, websockets, pystray, PIL" >nul 2>&1
 if errorlevel 1 (
     echo Installation des dependances, patientez une a deux minutes...
     echo.
     "%PY%" -m pip install --upgrade pip --quiet
-    "%PY%" -m pip install numpy sounddevice fastapi uvicorn websockets
+    "%PY%" -m pip install numpy sounddevice fastapi uvicorn websockets pystray Pillow
     echo.
-    "%PY%" -c "import numpy, sounddevice, fastapi, uvicorn, websockets" >nul 2>&1
+    "%PY%" -c "import numpy, sounddevice, fastapi, uvicorn, websockets, pystray, PIL" >nul 2>&1
     if errorlevel 1 (
         echo.
         echo [ERREUR] Les dependances ne se sont pas installees.
@@ -66,7 +66,7 @@ if errorlevel 1 (
         echo   - un antivirus ou un proxy bloque pip
         echo.
         echo Essayez manuellement :
-        echo   .venv\Scripts\python.exe -m pip install numpy sounddevice fastapi uvicorn websockets
+        echo   .venv\Scripts\python.exe -m pip install numpy sounddevice fastapi uvicorn websockets pystray Pillow
         goto :fin
     )
     echo Dependances installees.

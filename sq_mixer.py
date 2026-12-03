@@ -43,6 +43,10 @@ import sounddevice as sd
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse
 import uvicorn
+import webbrowser
+
+import pystray
+from PIL import Image
 
 # Une fois compile par PyInstaller, les ressources embarquees (ui.html) vivent
 # dans un dossier temporaire, alors que la config et les presets doivent rester
@@ -825,6 +829,34 @@ def _detect_and_start(config_path):
     return engine, runtime, cfg
 
 
+def _start_tray_icon(server, port):
+    """Icone dans la zone de notification (pres de l'horloge), pour rester
+    discret : pas de fenetre ni de bouton dans la barre des taches, juste
+    une icone qu'on ouvre ou qu'on arrete au clic droit.
+
+    `server` est le uvicorn.Server (API bas niveau, pas uvicorn.run()) :
+    "Quitter" ne fait que poser server.should_exit = True, que la boucle
+    de service verifie toute seule a chaque tour — c'est ce qui permet un
+    arret propre (engine.stop() dans le finally de main()) plutot qu'un
+    kill brutal. Arret propre = code de sortie 0 = demarrer.bat ne le
+    reinterprete pas comme un plantage a relancer.
+    """
+    def ouvrir(icon=None, item=None):
+        webbrowser.open(f"http://localhost:{port}")
+
+    def quitter(icon, item):
+        server.should_exit = True
+        icon.stop()
+
+    image = Image.open(str(RES_DIR / "icone.ico"))
+    menu = pystray.Menu(
+        pystray.MenuItem("Ouvrir SQ Mixer", ouvrir, default=True),
+        pystray.MenuItem("Quitter", quitter),
+    )
+    icon = pystray.Icon("SQ Mixer", image, "SQ Mixer", menu)
+    threading.Thread(target=icon.run, daemon=True).start()
+
+
 def main():
     parser = argparse.ArgumentParser(description="Surface de mixage pour Allen & Heath SQ")
     parser.add_argument("--list-devices", action="store_true", help="Lister les peripheriques audio")
@@ -932,8 +964,11 @@ def main():
     print("Depuis une tablette sur le meme reseau, utilisez l'IP de ce PC.\n")
 
     app = build_app(engine, config_path)
+    config = uvicorn.Config(app, host=args.host, port=args.port, log_level="warning")
+    server = uvicorn.Server(config)
+    _start_tray_icon(server, args.port)
     try:
-        uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
+        server.run()
     except Exception as exc:
         # Sans ce log, un echec ici (port deja pris malgre le controle plus
         # haut, droits reseau, etc.) ne laissait aucune trace : le moteur

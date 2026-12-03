@@ -47,10 +47,13 @@ Placez le dossier dans un endroit stable (`C:\regie` par exemple), puis :
   session) ; si la machine la refuse (politique ou antivirus), bascule
   sur une entrée de démarrage dans le registre de l'utilisateur
   (`HKCU\...\Run`), qui ne demande jamais de droits admin. Le navigateur,
-  lui, s'ouvre normalement : c'est la seule interface visible, et la
-  fermer ne touche pas au moteur audio. `demarrage_auto.bat /off` pour
-  annuler ; pour voir la console (diagnostic), double-cliquez
-  `demarrer.bat` directement
+  lui, s'ouvre normalement, et le fermer ne touche pas au moteur audio.
+  Une fois démarré, une icône discrète apparaît dans la zone de
+  notification (près de l'horloge, parfois repliée sous la flèche `^`) :
+  clic droit (ou gauche) > **Ouvrir SQ Mixer** pour rouvrir l'interface,
+  **Quitter** pour arrêter proprement le moteur. `demarrage_auto.bat
+  /off` pour annuler l'auto-démarrage ; pour voir la console
+  (diagnostic), double-cliquez `demarrer.bat` directement
 - `mettre_a_jour.bat` — récupère les dernières modifications depuis
   [GitHub](https://github.com/tshibanda/sq-mixer) ; à relancer après chaque
   mise à jour de l'application. Ne touche jamais `config.json` ni

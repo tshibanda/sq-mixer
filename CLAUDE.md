@@ -27,7 +27,7 @@ Sur macOS le problème ne se pose pas : la SQ est class-compliant Core Audio.
 
 | Fichier | Rôle |
 |---|---|
-| `sq_mixer.py` | Moteur audio + serveur FastAPI. Tout le back-end. |
+| `sq_mixer.py` | Moteur audio + serveur FastAPI + icône de zone de notification. Tout le back-end. |
 | `ui.html` | Surface de contrôle, servie sur `/`. HTML/CSS/JS sans dépendance. |
 | `config.json` | Périphériques et réglages globaux. **Noms**, pas d'index. |
 | `presets/` | Presets de niveaux, un JSON par preset. |
@@ -274,6 +274,21 @@ et `mettre_a_jour.bat` qui ne garde desormais plus qu'UNE methode
 d'auto-demarrage a la fois (si la tache planifiee existe, l'entree de
 registre est supprimee, jamais les deux en parallele).
 
+**Icone de zone de notification, pas la barre des taches.** Demande
+explicite de l'utilisateur apres le passage en fenetre cachee : il veut
+un signe de vie discret, mais PAS absent (contrairement au choix
+precedent). `_start_tray_icon()` (pystray + Pillow, seule exception a
+"pas de framework au-dela de...") tourne dans un thread daemon, avec un
+menu "Ouvrir" (navigateur) et "Quitter". Le point important :
+`uvicorn.run()` a ete remplace par l'API bas niveau
+(`uvicorn.Config`/`uvicorn.Server`) pour que "Quitter" puisse poser
+`server.should_exit = True` et laisser le serveur s'arreter proprement
+(donc `engine.stop()` dans le `finally`, donc code de sortie 0) — un
+`uvicorn.run()` classique ne donne aucune prise pour l'arreter depuis
+un thread externe. Code de sortie 0 est essentiel : sinon
+`demarrer.bat` interprete un "Quitter" volontaire comme un plantage et
+relance l'appli 30s plus tard, rendant le bouton Quitter inutile.
+
 ## Réglages côté console (hors code, mais bloquants)
 
 Ces réglages SQ conditionnent la présence de signal sur l'USB :
@@ -291,7 +306,9 @@ Patch actuel : 1 Pasteur, 2 Lead, 3 Mode 0, 4 Mode, 5 Tyrios, 6 M1, 7 M2,
 
 ## Conventions
 
-- Python 3.10+, pas de framework au-delà de FastAPI/uvicorn/sounddevice/numpy
+- Python 3.10+, pas de framework au-delà de
+  FastAPI/uvicorn/sounddevice/numpy/pystray/Pillow (ces deux derniers
+  uniquement pour l'icône de zone de notification)
 - Commentaires et messages utilisateur **en français, sans accents** dans les
   sorties console (l'encodage `cmd.exe` de Windows les mange)
 - `ui.html` reste un fichier unique sans CDN : la régie doit fonctionner sans
