@@ -840,6 +840,13 @@ def _start_tray_icon(server, port):
     arret propre (engine.stop() dans le finally de main()) plutot qu'un
     kill brutal. Arret propre = code de sortie 0 = demarrer.bat ne le
     reinterprete pas comme un plantage a relancer.
+
+    Tout (chargement de l'image, construction de l'icone, boucle de
+    messages Win32) se passe DANS le thread, y compris la construction :
+    si quoi que ce soit ici se bloque sur une machine donnee (interaction
+    Win32/pystray), ca ne doit jamais empecher le thread principal
+    d'atteindre server.run() - l'icone est un confort, jamais une
+    condition pour que le serveur web demarre.
     """
     def ouvrir(icon=None, item=None):
         webbrowser.open(f"http://localhost:{port}")
@@ -848,13 +855,19 @@ def _start_tray_icon(server, port):
         server.should_exit = True
         icon.stop()
 
-    image = Image.open(str(RES_DIR / "icone.ico"))
-    menu = pystray.Menu(
-        pystray.MenuItem("Ouvrir SQ Mixer", ouvrir, default=True),
-        pystray.MenuItem("Quitter", quitter),
-    )
-    icon = pystray.Icon("SQ Mixer", image, "SQ Mixer", menu)
-    threading.Thread(target=icon.run, daemon=True).start()
+    def _run_tray():
+        try:
+            image = Image.open(str(RES_DIR / "icone.ico"))
+            menu = pystray.Menu(
+                pystray.MenuItem("Ouvrir SQ Mixer", ouvrir, default=True),
+                pystray.MenuItem("Quitter", quitter),
+            )
+            pystray.Icon("SQ Mixer", image, "SQ Mixer", menu).run()
+        except Exception:
+            log("Icone de zone de notification indisponible (sans gravite) :")
+            log(traceback.format_exc())
+
+    threading.Thread(target=_run_tray, daemon=True).start()
 
 
 def main():
@@ -967,6 +980,7 @@ def main():
     config = uvicorn.Config(app, host=args.host, port=args.port, log_level="warning")
     server = uvicorn.Server(config)
     _start_tray_icon(server, args.port)
+    log("Serveur web : demarrage...")
     try:
         server.run()
     except Exception as exc:

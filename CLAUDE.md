@@ -289,6 +289,23 @@ un thread externe. Code de sortie 0 est essentiel : sinon
 `demarrer.bat` interprete un "Quitter" volontaire comme un plantage et
 relance l'appli 30s plus tard, rendant le bouton Quitter inutile.
 
+**La construction de l'icone doit aussi se faire DANS le thread, pas
+seulement `.run()`.** Vu en usage reel : `journal.log` montrait
+"Moteur audio demarre" (succes complet, verifie) puis plus rien — pas
+d'erreur, pas de plantage, le processus restait visiblement vivant
+(fichiers du dossier verrouilles) mais `localhost:8770` ne repondait
+jamais. Premiere version de `_start_tray_icon()` : seul `icon.run()`
+tournait dans le thread, mais `Image.open()` et la construction de
+`pystray.Icon(...)` restaient dans le thread PRINCIPAL, juste avant
+`server.run()` — un blocage ou une lenteur Win32/pystray a cet endroit,
+sur cette machine precise, aurait empeche le serveur web de demarrer
+sans jamais rien journaliser ni planter. Tout (chargement d'image,
+construction, boucle de messages) doit etre dans le thread pour que
+l'icone soit strictement un confort, jamais une condition de demarrage
+du serveur. Un `log("Serveur web : demarrage...")` juste avant
+`server.run()` permettrait, si ca se reproduisait ailleurs, de voir
+immediatement si le blocage est avant ou apres ce point.
+
 ## Réglages côté console (hors code, mais bloquants)
 
 Ces réglages SQ conditionnent la présence de signal sur l'USB :
